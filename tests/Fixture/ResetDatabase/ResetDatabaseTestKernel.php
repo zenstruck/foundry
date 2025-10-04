@@ -34,17 +34,20 @@ final class ResetDatabaseTestKernel extends FoundryTestKernel
         }
     }
 
-    public static function migrationFile(): ?string
+    /**
+     * @return list<string>
+     */
+    public static function migrationFiles(): array
     {
-        if (!$file = \getenv('MIGRATION_CONFIGURATION_FILE')) {
-            return null;
+        $files = \array_filter(\explode(',', (string) \getenv('MIGRATION_CONFIGURATION_FILES')));
+
+        foreach ($files as $file) {
+            if (!\file_exists($file)) {
+                throw new \InvalidArgumentException("Migration configuration file \"{$file}\" does not exist.");
+            }
         }
 
-        if (!\file_exists($file)) {
-            throw new \InvalidArgumentException("Migration configuration file \"{$file}\" does not exist.");
-        }
-
-        return $file;
+        return \array_values($files);
     }
 
     public static function usesSqlite(): bool
@@ -68,7 +71,7 @@ final class ResetDatabaseTestKernel extends FoundryTestKernel
             ],
         ]);
 
-        if (FoundryTestKernel::usesMigrations() && !self::migrationFile()) {
+        if (FoundryTestKernel::usesMigrations() && !self::migrationFiles()) {
             // if no configuration file was given in Foundry's config, let's use the main one as default.
             $c->loadFromExtension(
                 'doctrine_migrations',
@@ -107,7 +110,7 @@ final class ResetDatabaseTestKernel extends FoundryTestKernel
         return [
             'mode' => ResetDatabaseMode::MIGRATE,
             'migrations' => [
-                'configurations' => ($configFile = self::migrationFile()) ? [$configFile] : [],
+                'configurations' => self::migrationFiles(),
             ],
         ];
     }
