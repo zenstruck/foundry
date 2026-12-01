@@ -218,8 +218,9 @@ class PersistenceManager implements IdentifierResolver
                 }
 
                 if (null !== $snapshot) {
-                    // Doctrine does not hydrate unmapped properties: keep their previous values, as refresh() does
-                    Hydrator::hydrateFromSnapshot($object, $snapshot);
+                    // Doctrine does not hydrate unmapped properties: keep their previous values, as refresh() does.
+                    // Only those: a readonly property restored from the snapshot could not be hydrated afterwards
+                    Hydrator::hydrateFromSnapshot($object, \array_diff_key($snapshot, (array) $refreshedObject));
                 }
 
                 Hydrator::hydrateFromOtherObject($object, $refreshedObject);
