@@ -138,12 +138,16 @@ final class FactoryGenerator
             if ($metadata instanceof ODMClassMetadata && $metadata->isEmbeddedDocument) {
                 $persisted = false;
             }
+
+            /** @var class-string|null $repository */
+            $repository = $persisted ? $metadata?->customRepositoryClassName : null;
         }
 
         return new MakeFactoryData(
             $object,
             $factory,
             $persisted ?? false,
+            $repository ?? null,
             $this->forceProperties,
             $makeFactoryQuery->shouldAddHints(),
         );
