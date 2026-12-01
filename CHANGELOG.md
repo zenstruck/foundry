@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## [v2.17.1](https://github.com/zenstruck/foundry/releases/tag/v2.17.1)
+
+December 1st, 2026 - [v2.17.0...v2.17.1](https://github.com/zenstruck/foundry/compare/v2.17.0...v2.17.1)
+
+* a6ebf40 fix: refresh readonly properties when auto-refreshing (#1224) by @Lars-
+
 ## [v2.17.0](https://github.com/zenstruck/foundry/releases/tag/v2.17.0)
 
 November 18th, 2026 - [v2.16.0...v2.17.0](https://github.com/zenstruck/foundry/compare/v2.16.0...v2.17.0)
