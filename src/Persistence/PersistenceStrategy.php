@@ -25,6 +25,34 @@ abstract class PersistenceStrategy
      */
     abstract public function supports(string $class): bool;
 
+    /**
+     * @template T of object
+     *
+     * @param class-string<T> $class
+     *
+     * @return T|null
+     */
+    abstract public function find(string $class, mixed $id): ?object;
+
+    /**
+     * @template T of object
+     *
+     * @param class-string<T>                                  $class
+     * @param array<string, mixed>                             $criteria
+     * @param array<string, 'asc'|'desc'|'ASC'|'DESC'>|null $orderBy
+     *
+     * @return list<T>
+     */
+    abstract public function findBy(string $class, array $criteria, ?array $orderBy = null, ?int $limit = null, ?int $offset = null): array;
+
+    /**
+     * @param class-string         $class
+     * @param array<string, mixed> $criteria
+     *
+     * @return int<0, max>
+     */
+    abstract public function count(string $class, array $criteria = []): int;
+
     abstract public function persist(object $object): void;
 
     /**
@@ -40,26 +68,17 @@ abstract class PersistenceStrategy
 
     abstract public function detach(object $object): void;
 
-    /**
-     * @template T of object
-     *
-     * @param class-string<T>      $class
-     * @param array<string, mixed> $id
-     *
-     * @return T|null
-     */
-    abstract public function find(string $class, array $id): ?object;
+    public function isPersisted(object $object): bool
+    {
+        // prevents doctrine to use its cache and think the object is persisted
+        if ($this->isScheduledForInsert($object)) {
+            return false;
+        }
 
-    /**
-     * @template T of object
-     *
-     * @param class-string<T>              $class
-     * @param array<string, mixed>         $criteria
-     * @param array<string, string>|null   $orderBy
-     *
-     * @return list<T>
-     */
-    abstract public function findBy(string $class, array $criteria, ?array $orderBy = null, ?int $limit = null, ?int $offset = null): array;
+        $id = $this->getIdentifierValues($object);
+
+        return $id && null !== $this->find($object::class, $id);
+    }
 
     /**
      * @param class-string $parent

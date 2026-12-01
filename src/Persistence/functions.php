@@ -22,11 +22,11 @@ use Zenstruck\Foundry\Persistence\Exception\RefreshObjectFailed;
  *
  * @param class-string<T> $class
  *
- * @return RepositoryDecorator<T,ObjectRepository<T>>
+ * @return DoctrineFactoryRepository<T, ObjectRepository<T>>
  */
-function repository(string $class): RepositoryDecorator
+function repository(string $class): FactoryRepository
 {
-    return new RepositoryDecorator($class, Configuration::instance()->isInMemoryEnabled()); // @phpstan-ignore return.type
+    return FactoryRepository::for($class); // @phpstan-ignore return.type
 }
 
 /**

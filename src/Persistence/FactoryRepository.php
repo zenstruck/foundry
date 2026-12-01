@@ -11,41 +11,56 @@
 
 namespace Zenstruck\Foundry\Persistence;
 
-use Doctrine\ORM\EntityRepository;
-use Doctrine\Persistence\ObjectRepository;
 use Zenstruck\Foundry\Configuration;
+use Zenstruck\Foundry\Exception\PersistenceNotAvailable;
 use Zenstruck\Foundry\Factory;
-use Zenstruck\Foundry\InMemory\InMemoryDoctrineObjectRepositoryAdapter;
+use Zenstruck\Foundry\InMemory\InMemoryPersistenceAdapter;
+use Zenstruck\Foundry\Persistence\Exception\NoPersistenceStrategy;
 use Zenstruck\Foundry\Persistence\Exception\NotEnoughObjects;
 
 /**
  * @author Kevin Bond <kevinbond@gmail.com>
  *
  * @template T of object
- * @template I of ObjectRepository
- * @implements I<T>
  * @implements \IteratorAggregate<array-key, T>
- * @mixin I
  *
  * @phpstan-import-type Parameters from Factory
  */
-class RepositoryDecorator implements ObjectRepository, \IteratorAggregate, \Countable
+class FactoryRepository implements \IteratorAggregate, \Countable
 {
     /**
      * @internal
      *
      * @param class-string<T> $class
      */
-    public function __construct(private string $class, private bool $inMemory = false)
+    final public function __construct(protected readonly string $class, private readonly bool $inMemory = false)
     {
     }
 
     /**
-     * @param mixed[] $arguments
+     * @internal
+     *
+     * @template O of object
+     *
+     * @param class-string<O> $class
+     *
+     * @return self<O>
      */
-    public function __call(string $name, array $arguments): mixed
+    public static function for(string $class): self
     {
-        return $this->inner()->{$name}(...$arguments);
+        $configuration = Configuration::instance();
+
+        if ($configuration->isInMemoryEnabled()) {
+            return new self($class, inMemory: true);
+        }
+
+        try {
+            $strategy = $configuration->persistence()->strategyFor($class);
+        } catch (PersistenceNotAvailable|NoPersistenceStrategy) {
+            return new self($class);
+        }
+
+        return $strategy instanceof DoctrinePersistenceStrategy ? new DoctrineFactoryRepository($class) : new self($class);
     }
 
     public function assert(): RepositoryAssertions
@@ -88,7 +103,7 @@ class RepositoryDecorator implements ObjectRepository, \IteratorAggregate, \Coun
     /**
      * @return T|null
      */
-    public function find($id): ?object
+    public function find(mixed $id): ?object
     {
         if (\is_array($id) && (empty($id) || !\array_is_list($id))) {
             /** @var T|null $object */
@@ -97,8 +112,7 @@ class RepositoryDecorator implements ObjectRepository, \IteratorAggregate, \Coun
             return $object;
         }
 
-        /** @var T|null $object */
-        $object = $this->inner()->find($id);
+        $object = $this->backend()->find($this->class, $id);
 
         if ($object) {
             Configuration::instance()->persistedObjectsTracker?->add($object);
@@ -124,16 +138,14 @@ class RepositoryDecorator implements ObjectRepository, \IteratorAggregate, \Coun
     }
 
     /**
-     * @param array<string, string>|null $orderBy
-     * @param ?int                       $limit
-     * @param ?int                       $offset
-     * @phpstan-param array<string, 'asc'|'desc'|'ASC'|'DESC'>|null $orderBy
+     * @phpstan-param Parameters $criteria
+     * @param array<string, 'asc'|'desc'|'ASC'|'DESC'>|null $orderBy
      *
      * @return list<T>
      */
-    public function findBy(array $criteria, ?array $orderBy = null, $limit = null, $offset = null): array
+    public function findBy(array $criteria, ?array $orderBy = null, ?int $limit = null, ?int $offset = null): array
     {
-        $objects = \array_values($this->inner()->findBy($this->normalize($criteria), $orderBy, $limit, $offset));
+        $objects = $this->backend()->findBy($this->class, $this->normalize($criteria), $orderBy, $limit, $offset);
 
         Configuration::instance()->persistedObjectsTracker?->add(...$objects);
 
@@ -141,6 +153,8 @@ class RepositoryDecorator implements ObjectRepository, \IteratorAggregate, \Coun
     }
 
     /**
+     * @phpstan-param Parameters $criteria
+     *
      * @return T|null
      */
     public function findOneBy(array $criteria): ?object
@@ -148,6 +162,9 @@ class RepositoryDecorator implements ObjectRepository, \IteratorAggregate, \Coun
         return $this->findBy($criteria, limit: 1)[0] ?? null;
     }
 
+    /**
+     * @return class-string<T>
+     */
     public function getClassName(): string
     {
         return $this->class;
@@ -158,14 +175,7 @@ class RepositoryDecorator implements ObjectRepository, \IteratorAggregate, \Coun
      */
     public function count(array $criteria = []): int
     {
-        $inner = $this->inner();
-
-        if ($inner instanceof EntityRepository) {
-            // use query to avoid loading all entities
-            return $inner->count($this->normalize($criteria));
-        }
-
-        return \count($this->inner()->findBy($criteria));
+        return $this->backend()->count($this->class, $this->normalize($criteria));
     }
 
     public function truncate(): void
@@ -246,23 +256,16 @@ class RepositoryDecorator implements ObjectRepository, \IteratorAggregate, \Coun
 
     public function getIterator(): \Traversable
     {
-        if (\is_iterable($this->inner())) {
-            return yield from $this->inner();
-        }
-
         yield from $this->findAll();
     }
 
-    /**
-     * @return ObjectRepository<T>
-     */
-    public function inner(): ObjectRepository
+    private function backend(): PersistenceStrategy|PersistenceAdapter
     {
-        if ($this->inMemory) {
-            return new InMemoryDoctrineObjectRepositoryAdapter($this->class);
-        }
+        $configuration = Configuration::instance();
 
-        return Configuration::instance()->persistence()->repositoryFor($this->class);
+        return $this->inMemory && $configuration->isInMemoryEnabled()
+            ? new InMemoryPersistenceAdapter($configuration->inMemoryRepositoryRegistry)
+            : $configuration->persistence()->strategyFor($this->class);
     }
 
     /**

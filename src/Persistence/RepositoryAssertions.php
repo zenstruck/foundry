@@ -11,7 +11,6 @@
 
 namespace Zenstruck\Foundry\Persistence;
 
-use Doctrine\Persistence\ObjectRepository;
 use Zenstruck\Assert;
 use Zenstruck\Foundry\Factory;
 
@@ -25,9 +24,9 @@ final class RepositoryAssertions
     /**
      * @internal
      *
-     * @param RepositoryDecorator<object,ObjectRepository<object>> $repository
+     * @param FactoryRepository<object> $repository
      */
-    public function __construct(private RepositoryDecorator $repository)
+    public function __construct(private FactoryRepository $repository)
     {
     }
 

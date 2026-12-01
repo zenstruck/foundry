@@ -81,7 +81,7 @@ abstract class DoctrinePersistenceStrategy extends PersistenceStrategy implement
         $this->objectManagerFor($object::class)->detach($object);
     }
 
-    public function find(string $class, array $id): ?object
+    public function find(string $class, mixed $id): ?object
     {
         return $this->objectManagerFor($class)->find($class, $id);
     }
@@ -89,6 +89,11 @@ abstract class DoctrinePersistenceStrategy extends PersistenceStrategy implement
     public function findBy(string $class, array $criteria, ?array $orderBy = null, ?int $limit = null, ?int $offset = null): array
     {
         return \array_values($this->objectManagerFor($class)->getRepository($class)->findBy($criteria, $orderBy, $limit, $offset));
+    }
+
+    public function count(string $class, array $criteria = []): int
+    {
+        return \count($this->findBy($class, $criteria));
     }
 
     /**

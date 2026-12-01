@@ -11,60 +11,47 @@
 
 namespace Zenstruck\Foundry\InMemory;
 
-use Doctrine\Persistence\ObjectRepository;
-use Zenstruck\Foundry\Configuration;
+use Zenstruck\Foundry\Persistence\PersistenceAdapter;
 
 use function Zenstruck\Foundry\get;
 
 /**
- * @template T of object
- * @implements ObjectRepository<T>
+ * Reads the in-memory repositories: their objects are already in memory, so filtering them all is free.
+ *
+ * @internal
  */
-final class InMemoryDoctrineObjectRepositoryAdapter implements ObjectRepository
+final class InMemoryPersistenceAdapter implements PersistenceAdapter
 {
-    /** @var InMemoryRepository<T> */
-    private InMemoryRepository $innerInMemoryRepo;
-
-    /**
-     * @internal
-     *
-     * @param class-string<T> $class
-     */
-    public function __construct(private string $class)
+    public function __construct(private readonly InMemoryRepositoryRegistry $registry)
     {
-        if (!Configuration::instance()->isInMemoryEnabled()) {
-            throw new \LogicException('In-memory repositories are not enabled.');
-        }
-
-        $this->innerInMemoryRepo = Configuration::instance()->inMemoryRepositoryRegistry->get($this->class);
     }
 
-    public function find(mixed $id): ?object
+    public function supports(string $class): bool
+    {
+        return true;
+    }
+
+    public function save(object $object): void
+    {
+        $this->registry->get($object::class)->_save($object);
+    }
+
+    public function delete(object $object): void
+    {
+        throw new \LogicException(\sprintf('Objects of "%s" cannot be deleted in in-memory tests.', $object::class));
+    }
+
+    public function find(string $class, mixed $id): ?object
     {
         throw new \BadMethodCallException('find() is not supported in in-memory repositories. Use findBy() instead.');
     }
 
-    public function findAll(): array
+    public function findBy(string $class, array $criteria, ?array $orderBy = null, ?int $limit = null, ?int $offset = null): array
     {
-        return $this->innerInMemoryRepo->_all();
-    }
-
-    public function findBy(array $criteria, ?array $orderBy = null, ?int $limit = null, ?int $offset = null): array
-    {
-        $results = \array_filter(
-            $this->innerInMemoryRepo->_all(),
-            static function($o) use ($criteria) {
-                foreach ($criteria as $key => $criterion) {
-                    if (get($o, $key) !== $criterion) {
-                        return false;
-                    }
-                }
-
-                return true;
-            }
-        );
-
-        $results = \array_values($results);
+        $results = \array_values(\array_filter(
+            $this->registry->get($class)->_all(),
+            static fn(object $o) => \array_all($criteria, static fn(mixed $criterion, string $key) => get($o, $key) === $criterion),
+        ));
 
         if ($orderBy) {
             if (\count($orderBy) > 1) {
@@ -72,33 +59,17 @@ final class InMemoryDoctrineObjectRepositoryAdapter implements ObjectRepository
             }
 
             $field = \array_key_first($orderBy);
-            $direction = $orderBy[$field];
 
-            if ('asc' === \mb_strtolower($direction)) {
-                \usort($results, static fn($a, $b) => get($a, $field) <=> get($b, $field));
-            } else {
-                \usort($results, static fn($a, $b) => get($b, $field) <=> get($a, $field));
-            }
+            'asc' === \mb_strtolower($orderBy[$field])
+                ? \usort($results, static fn(object $a, object $b) => get($a, $field) <=> get($b, $field))
+                : \usort($results, static fn(object $a, object $b) => get($b, $field) <=> get($a, $field));
         }
 
-        if (null !== $offset) {
-            $results = \array_slice($results, $offset);
-        }
-
-        if (null !== $limit) {
-            $results = \array_slice($results, 0, $limit);
-        }
-
-        return $results;
+        return \array_slice($results, $offset ?? 0, $limit);
     }
 
-    public function findOneBy(array $criteria): ?object
+    public function count(string $class, array $criteria = []): int
     {
-        return $this->findBy($criteria, limit: 1)[0] ?? null;
-    }
-
-    public function getClassName(): string
-    {
-        return $this->class;
+        return \count($this->findBy($class, $criteria));
     }
 }

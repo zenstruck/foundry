@@ -36,6 +36,12 @@ use Zenstruck\Foundry\Persistence\Relationship\RelationshipMetadata;
  */
 final class ORMPersistenceStrategy extends DoctrinePersistenceStrategy
 {
+    public function count(string $class, array $criteria = []): int
+    {
+        // a COUNT query rather than loading every entity
+        return $this->objectManagerFor($class)->getRepository($class)->count($criteria);
+    }
+
     public function transactional(callable $callback): mixed
     {
         $connections = [];

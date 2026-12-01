@@ -1,11 +1,11 @@
 <?php
 
-use Doctrine\Persistence\ObjectRepository;
 use Zenstruck\Foundry\FactoryCollection;
 use Zenstruck\Foundry\Object\Instantiator;
 use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
 
-use Zenstruck\Foundry\Persistence\RepositoryDecorator;
+use Doctrine\Persistence\ObjectRepository;
+use Zenstruck\Foundry\Persistence\DoctrineFactoryRepository;
 
 final class UserForPersistentFactory
 {
@@ -88,7 +88,7 @@ $var = UserFactory::new()->many(2)->all();
 
 // methods using repository()
 $repository = UserFactory::repository();
-/** @psalm-check-type-exact $var = RepositoryDecorator<UserForPersistentFactory, ObjectRepository<UserForPersistentFactory>> */
+/** @psalm-check-type-exact $var = DoctrineFactoryRepository<UserForPersistentFactory, ObjectRepository<UserForPersistentFactory>> */
 $var = $repository;
 /** @psalm-check-type-exact $var = UserForPersistentFactory|null */
 $var = $repository->first();

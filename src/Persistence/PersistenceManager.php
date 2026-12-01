@@ -12,7 +12,6 @@
 namespace Zenstruck\Foundry\Persistence;
 
 use Doctrine\Persistence\Mapping\ClassMetadata;
-use Doctrine\Persistence\ObjectRepository;
 use Zenstruck\Foundry\Configuration;
 use Zenstruck\Foundry\Exception\PersistenceNotAvailable;
 use Zenstruck\Foundry\Object\Hydrator;
@@ -29,7 +28,7 @@ use Zenstruck\Foundry\Persistence\ResetDatabase\ResetDatabaseManager;
  *
  * @internal
  *
- * @final not final only to be mockable in tests
+ * @final not fminal only to be ockable in tests
  */
 class PersistenceManager implements IdentifierResolver
 {
@@ -322,16 +321,7 @@ class PersistenceManager implements IdentifierResolver
             $object = $reflector->initializeLazyObject($object);
         }
 
-        $persistenceStrategy = $this->strategyFor($object::class);
-
-        // prevents doctrine to use its cache and think the object is persisted
-        if ($persistenceStrategy->isScheduledForInsert($object)) {
-            return false;
-        }
-
-        $id = $persistenceStrategy->getIdentifierValues($object);
-
-        return $id && null !== $persistenceStrategy->find($object::class, $id);
+        return $this->strategyFor($object::class)->isPersisted($object);
     }
 
     /**
@@ -364,24 +354,6 @@ class PersistenceManager implements IdentifierResolver
     public function truncate(string $class): void
     {
         $this->strategyFor($class)->truncate($class);
-    }
-
-    /**
-     * @template T of object
-     *
-     * @param class-string<T> $class
-     *
-     * @return ObjectRepository<T>
-     */
-    public function repositoryFor(string $class): ObjectRepository
-    {
-        $strategy = $this->strategyFor($class);
-
-        if (!$strategy instanceof DoctrinePersistenceStrategy) {
-            throw new \LogicException(\sprintf('"%s" does not expose a Doctrine repository for "%s".', $strategy::class, $class));
-        }
-
-        return $strategy->objectManagerFor($class)->getRepository($class);
     }
 
     /**
@@ -572,7 +544,7 @@ class PersistenceManager implements IdentifierResolver
      *
      * @throws NoPersistenceStrategy if no persistence strategy found
      */
-    private function strategyFor(string $class): PersistenceStrategy
+    public function strategyFor(string $class): PersistenceStrategy
     {
         foreach ($this->strategies as $strategy) {
             if ($strategy->supports($class)) {

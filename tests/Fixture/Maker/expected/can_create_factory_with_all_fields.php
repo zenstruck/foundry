@@ -2,8 +2,8 @@
 
 namespace App\Factory;
 
+use Zenstruck\Foundry\Persistence\DoctrineFactoryRepository;
 use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
-use Zenstruck\Foundry\Persistence\RepositoryDecorator;
 use Zenstruck\Foundry\Tests\Fixture\Entity\GenericEntity;
 use Zenstruck\Foundry\Tests\Fixture\Entity\Repository\GenericEntityRepository;
 use Zenstruck\Foundry\Tests\Fixture\IntBackedEnum;
@@ -12,7 +12,7 @@ use Zenstruck\Foundry\Tests\Fixture\StringBackedEnum;
 /**
  * @extends PersistentObjectFactory<GenericEntity>
  *
- * @method static RepositoryDecorator<GenericEntity, GenericEntityRepository> repository()
+ * @method static DoctrineFactoryRepository<GenericEntity, GenericEntityRepository> repository()
  */
 final class GenericEntityFactory extends PersistentObjectFactory
 {
