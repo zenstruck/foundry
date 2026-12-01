@@ -18,6 +18,7 @@ use Symfony\Component\PropertyInfo\PropertyWriteInfo;
 use Zenstruck\Foundry\Object\PropertyLocator;
 use Zenstruck\Foundry\ObjectFactory;
 use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
+use Zenstruck\Foundry\Persistence\RepositoryDecorator;
 
 /**
  * @internal
@@ -35,6 +36,8 @@ final class MakeFactoryData
         private \ReflectionClass $object,
         private ClassNameDetails $factoryClassNameDetails,
         private bool $persisted,
+        /** @var class-string|null */
+        private ?string $repository,
         private bool $forceProperties,
         private bool $addHints,
     ) {
@@ -42,6 +45,16 @@ final class MakeFactoryData
             $this->getFactoryClass(),
             $object->getName(),
         ];
+
+        if ($repository) {
+            $this->addUse($repository);
+            $this->addUse(RepositoryDecorator::class);
+        }
+    }
+
+    public function getRepositoryShortName(): ?string
+    {
+        return $this->repository ? Str::getShortClassName($this->repository) : null;
     }
 
     // @phpstan-ignore-next-line

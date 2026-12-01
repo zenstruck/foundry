@@ -10,6 +10,10 @@ foreach ($makeFactoryData->getUses() as $use) {
 
 /**
  * @extends <?php echo $makeFactoryData->getFactoryClassShortName(); ?><<?php echo $makeFactoryData->getObjectShortName(); ?>>
+<?php if ($repository = $makeFactoryData->getRepositoryShortName()): ?>
+ *
+ * @method static RepositoryDecorator<<?php echo $makeFactoryData->getObjectShortName(); ?>, <?php echo $repository; ?>> repository()
+<?php endif ?>
  */
 final class <?php echo $class_name; ?> extends <?php echo $makeFactoryData->getFactoryClassShortName(); ?><?= "\n" ?>
 {
