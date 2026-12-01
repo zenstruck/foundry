@@ -26,6 +26,7 @@ use Zenstruck\Foundry\Tests\Fixture\EntityInAnotherSchema\Article;
 use Zenstruck\Foundry\Tests\Fixture\Factories\Document\GenericDocumentFactory;
 use Zenstruck\Foundry\Tests\Fixture\Factories\Entity\GenericEntityFactory;
 use Zenstruck\Foundry\Tests\Fixture\FoundryTestKernel;
+use Zenstruck\Foundry\Tests\Fixture\ResetDatabase\DummyMigrations\VersionDummy;
 use Zenstruck\Foundry\Tests\Fixture\ResetDatabase\MongoResetterDecorator;
 use Zenstruck\Foundry\Tests\Fixture\ResetDatabase\OrmResetterDecorator;
 use Zenstruck\Foundry\Tests\Fixture\ResetDatabase\ResetDatabaseTestKernel;
@@ -107,6 +108,19 @@ abstract class ResetDatabaseTestCase extends KernelTestCase
         if (FoundryTestKernel::hasMongo()) {
             GenericDocumentFactory::assert()->count(0);
         }
+    }
+
+    #[Test]
+    public function it_runs_the_migrations_of_every_configuration_file(): void
+    {
+        if (!FoundryTestKernel::usesMigrations() || FoundryTestKernel::usesAutoResetMode() || \count(ResetDatabaseTestKernel::migrationFiles()) < 2) {
+            self::markTestSkipped('Several migration configuration files needed.');
+        }
+
+        /** @var Connection $connection */
+        $connection = self::getContainer()->get('doctrine.dbal.default_connection');
+
+        self::assertContains(VersionDummy::class, $connection->fetchFirstColumn('SELECT version FROM doctrine_migration_versions'));
     }
 
     #[Test]
