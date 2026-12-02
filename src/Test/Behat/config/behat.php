@@ -40,6 +40,7 @@ return static function(ContainerConfigurator $container): void {
         ->args([
             service('.zenstruck_foundry.behat.factory_resolver'),
             service('.zenstruck_foundry.behat.object_registry'),
+            service('doctrine')->nullOnInvalid(),
         ])
 
         // the step traits inject their (internal) dependencies through #[Required] setters, so the
