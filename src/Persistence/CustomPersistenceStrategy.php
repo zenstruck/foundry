@@ -11,6 +11,8 @@
 
 namespace Zenstruck\Foundry\Persistence;
 
+use Zenstruck\Foundry\Persistence\Exception\ObjectCannotBeRefreshed;
+
 /**
  * Serves the classes of every PersistenceAdapter, answering on their behalf what only an object
  * manager could: objects are written right away, never dirty, and never detached.
@@ -118,6 +120,7 @@ final class CustomPersistenceStrategy extends PersistenceStrategy
 
     public function refresh(object $object): void
     {
+        throw new ObjectCannotBeRefreshed(\sprintf('"%s" cannot be refreshed: it is persisted by a %s.', $object::class, PersistenceAdapter::class));
     }
 
     public function detach(object $object): void
