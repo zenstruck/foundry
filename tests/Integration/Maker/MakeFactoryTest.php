@@ -21,6 +21,7 @@ use Symfony\Component\Console\Tester\CommandTester;
 use Zenstruck\Foundry\Tests\Fixture\Document\GenericDocument;
 use Zenstruck\Foundry\Tests\Fixture\Document\WithEmbeddableDocument;
 use Zenstruck\Foundry\Tests\Fixture\Document\WithEnumArraysDocument;
+use Zenstruck\Foundry\Tests\Fixture\Document\WithUniqueFieldsDocument;
 use Zenstruck\Foundry\Tests\Fixture\Entity\Category;
 use Zenstruck\Foundry\Tests\Fixture\Entity\Contact;
 use Zenstruck\Foundry\Tests\Fixture\Entity\GenericEntity;
@@ -28,6 +29,7 @@ use Zenstruck\Foundry\Tests\Fixture\Entity\WithEmbeddableEntity;
 use Zenstruck\Foundry\Tests\Fixture\Entity\WithEnumArraysEntity;
 use Zenstruck\Foundry\Tests\Fixture\Entity\WithNestedEmbeddableEntity;
 use Zenstruck\Foundry\Tests\Fixture\Entity\WithUidColumn;
+use Zenstruck\Foundry\Tests\Fixture\Entity\WithUniqueFieldsEntity;
 use Zenstruck\Foundry\Tests\Fixture\Maker\Entity\WithJsonbColumn;
 use Zenstruck\Foundry\Tests\Fixture\Object1;
 use Zenstruck\Foundry\Tests\Fixture\ObjectWithEnum;
@@ -437,6 +439,28 @@ final class MakeFactoryTest extends MakerTestCase
         $tester->execute(['class' => WithEnumArraysDocument::class]);
 
         $this->assertFileFromMakerSameAsExpectedFile(self::tempFile('src/Factory/WithEnumArraysDocumentFactory.php'));
+    }
+
+    #[Test]
+    #[RequiresEnvironmentVariable('DATABASE_URL')]
+    public function can_create_factory_with_unique_fields_orm(): void
+    {
+        $tester = $this->makeFactoryCommandTester();
+
+        $tester->execute(['class' => WithUniqueFieldsEntity::class, '--all-fields' => true]);
+
+        $this->assertFileFromMakerSameAsExpectedFile(self::tempFile('src/Factory/WithUniqueFieldsEntityFactory.php'));
+    }
+
+    #[Test]
+    #[RequiresEnvironmentVariable('MONGO_URL')]
+    public function can_create_factory_with_unique_fields_odm(): void
+    {
+        $tester = $this->makeFactoryCommandTester();
+
+        $tester->execute(['class' => WithUniqueFieldsDocument::class, '--all-fields' => true]);
+
+        $this->assertFileFromMakerSameAsExpectedFile(self::tempFile('src/Factory/WithUniqueFieldsDocumentFactory.php'));
     }
 
     #[Test]

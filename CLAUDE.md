@@ -52,7 +52,7 @@ MONGO_URL=""                                              # disable Mongo
 USE_PHP_84_LAZY_OBJECTS="1"                               # native lazy objects instead of generated proxies
 ```
 
-The reset-database suite also honors `DATABASE_RESET_MODE` (`schema`|`migrate`|`auto`, the latter migrating only if doctrine-migrations-bundle is installed) and `MIGRATION_CONFIGURATION_FILE` (see README).
+The reset-database suite also honors `DATABASE_RESET_MODE` (`schema`|`migrate`|`auto`, the latter migrating only if doctrine-migrations-bundle is installed) and `MIGRATION_CONFIGURATION_FILES` (comma-separated, see README).
 
 ### Behat sub-package (src/Test/Behat/)
 

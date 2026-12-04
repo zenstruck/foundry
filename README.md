@@ -75,7 +75,8 @@ USE_DAMA_DOCTRINE_TEST_BUNDLE="1" # enables dama/doctrine-test-bundle
 # test reset database with migrations,
 # only relevant for "reset-database" testsuite
 DATABASE_RESET_MODE="migrate"
-MIGRATION_CONFIGURATION_FILE="tests/Fixture/ResetDatabase/migration-configs/migration-configuration.php"
+# comma-separated list of migration configuration files
+MIGRATION_CONFIGURATION_FILES="tests/Fixture/ResetDatabase/migration-configs/migration-configuration.php"
 
 # run test suite with postgreSQL
 $ vendor/bin/phpunit
