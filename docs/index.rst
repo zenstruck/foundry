@@ -264,6 +264,12 @@ component will be used to call the ``setTitle()`` method or directly set the pub
     Nullable fields get an `optional <https://fakerphp.org/#modifiers>`_ default value
     (e.g. ``self::faker()->optional()->text()``), so that they are randomly ``null``.
 
+.. tip::
+
+    ``make:factory`` generates a `unique <https://fakerphp.org/#modifiers>`_ default value
+    (e.g. ``self::faker()->unique()->text()``) for the fields with a unique constraint
+    in their Doctrine mapping.
+
 .. note::
 
     ``defaults()`` is called every time a factory is instantiated (even if you don't end up
@@ -1751,11 +1757,22 @@ Mark `Stories`_ you want loaded by the command with the ``#[AsFixture]`` attribu
         // ...
     }
 
-``bin/console foundry:load-fixtures category`` will now load the story ``CategoryStory`` in your database.
+``bin/console foundry:load-fixtures category`` will first reset your database, then load the story ``CategoryStory``
+in your database.
+
+.. note::
+
+    For the ORM, by default, the database schema is created with ``doctrine:schema:create``. See `Database Reset`_
+    for how to use migrations or further customize this behavior.
 
 .. note::
 
     If only a single story exists, you can omit the argument and just call ``bin/console foundry:load-fixtures`` to load it.
+
+.. tip::
+
+    Use the ``--append`` option to add the story to the database without resetting it first:
+    ``bin/console foundry:load-fixtures category --append``
 
 You can also load stories by group, by using the ``groups`` option:
 

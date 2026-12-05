@@ -204,6 +204,12 @@ class PersistenceManager implements IdentifierResolver
             // let's detach the object, in order to prevent Doctrine cache
             $om->detach($object);
             if ($refreshedObject = $om->find($object::class, $id)) {
+                if (null !== $snapshot) {
+                    // Doctrine does not hydrate unmapped properties: keep their previous values, as refresh() does.
+                    // Only those: a readonly property restored from the snapshot could not be hydrated afterwards
+                    Hydrator::hydrateFromSnapshot($object, \array_diff_key($snapshot, (array) $refreshedObject));
+                }
+
                 Hydrator::hydrateFromOtherObject($object, $refreshedObject);
 
                 return;

@@ -13,6 +13,7 @@ namespace Zenstruck\Foundry\ORM\ResetDatabase;
 
 use Doctrine\Bundle\DoctrineBundle\Registry;
 use Symfony\Component\HttpKernel\KernelInterface;
+use Symfony\Component\HttpKernel\RebootableInterface;
 
 use function Zenstruck\Foundry\application;
 use function Zenstruck\Foundry\runCommand;
@@ -58,7 +59,21 @@ final class MigrateDatabaseResetter extends BaseOrmResetter
         }
 
         foreach ($this->configurations as $configuration) {
-            runCommand($application, "doctrine:migrations:migrate --configuration={$configuration}");
+            runCommand(application($kernel), "doctrine:migrations:migrate --configuration={$configuration}");
+
+            if (\count($this->configurations) > 1) {
+                // doctrine/migrations' DependencyFactory keeps the configuration of its first command
+                self::reboot($kernel);
+            }
         }
+    }
+
+    private static function reboot(KernelInterface $kernel): void
+    {
+        if (!$kernel instanceof RebootableInterface) {
+            throw new \InvalidArgumentException('Kernel should be rebootable to reset the database with several migration configurations.');
+        }
+
+        $kernel->reboot(null);
     }
 }

@@ -32,10 +32,8 @@ $application = application($kernel);
 runCommand($application, 'doctrine:database:drop --if-exists --force', canFail: true);
 runCommand($application, 'doctrine:database:create', canFail: true);
 
-$configuration = '';
-if (\getenv('MIGRATION_CONFIGURATION_FILE')) {
-    $configuration = '--configuration '.\getcwd().'/'.\getenv('MIGRATION_CONFIGURATION_FILE');
-}
+// the first configuration file holds the schema migrations, the next ones hold hand-written migrations
+$configuration = ($file = ResetDatabaseTestKernel::migrationFiles()[0] ?? null) ? '--configuration '.\getcwd()."/{$file}" : '';
 runCommand($application, "doctrine:migrations:diff {$configuration}");
 runCommand($application, 'doctrine:database:drop --force', canFail: true);
 
