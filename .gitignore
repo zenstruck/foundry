@@ -16,4 +16,5 @@
 /docker-compose.override.yaml
 /tests/Fixture/Maker/tmp/
 /config/reference.php
+/config/schema.json
 /src/Test/Behat/config/reference.php

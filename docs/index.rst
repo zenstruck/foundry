@@ -133,11 +133,13 @@ This command will generate a ``PostFactory`` class that looks like this:
 
     use App\Entity\Post;
     use App\Repository\PostRepository;
+    use Zenstruck\Foundry\Persistence\DoctrineFactoryRepository;
     use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
-    use Zenstruck\Foundry\Persistence\ProxyRepositoryDecorator;
 
     /**
      * @extends PersistentObjectFactory<Post>
+     *
+     * @method static DoctrineFactoryRepository<Post, PostRepository> repository()
      */
     final class PostFactory extends PersistentObjectFactory
     {
@@ -1427,6 +1429,76 @@ If you'd like your factory to always disable Doctrine events, override its ``ini
 
     ``withoutDoctrineEvents()`` cannot be used inside ``flush_after()``.
 
+Persisting without Doctrine
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. warning::
+
+    Persisting without Doctrine is experimental. It is not covered by the backward compatibility promise and may
+    change in any minor version.
+
+A class stored outside of Doctrine (a DBAL table, a legacy database layer, a search engine...) can still have a
+persistent factory: implement ``Zenstruck\Foundry\Persistence\PersistenceAdapter`` and register it as a service. It is
+autoconfigured, and works without any Doctrine bundle. One adapter serves every class its ``supports()`` method accepts.
+
+::
+
+    use App\Legacy\LegacyDb;
+    use App\Legacy\LegacyModel;
+    use Zenstruck\Foundry\Persistence\PersistenceAdapter;
+
+    final class LegacyAdapter implements PersistenceAdapter
+    {
+        public function __construct(private LegacyDb $db)
+        {
+        }
+
+        public function supports(string $class): bool
+        {
+            return is_a($class, LegacyModel::class, true);
+        }
+
+        public function save(object $object): void
+        {
+            $this->db->save($object);
+        }
+
+        public function delete(object $object): void
+        {
+            $this->db->delete($object);
+        }
+
+        public function find(string $class, mixed $id): ?object
+        {
+            return $this->db->find($class, $id);
+        }
+
+        public function findBy(string $class, array $criteria, ?array $orderBy = null, ?int $limit = null, ?int $offset = null): array
+        {
+            return $this->db->findBy($class, $criteria, $orderBy, $limit, $offset);
+        }
+
+        public function count(string $class, array $criteria = []): int
+        {
+            return $this->db->count($class, $criteria);
+        }
+    }
+
+The factories of these classes then work as usual: ``create()``, ``repository()``, ``random()``, the assertions, and
+``delete()``.
+
+.. note::
+
+    Some features cannot work without Doctrine: ``truncate()``, ``refresh()`` and ``withoutDoctrineEvents()`` throw an
+    exception for these classes, the database reset does not cover them, auto-refresh is disabled for them, and the
+    steps of the `Behat Integration`_ do not support them.
+
+.. note::
+
+    Foundry calls ``save()`` once per object: nothing flushes the changes made afterward. An ``afterPersist()`` hook
+    that modifies the object must save it itself, through your own storage: ``Zenstruck\Foundry\Persistence\save()``
+    does nothing on an object already saved.
+
 Array factories
 ~~~~~~~~~~~~~~~
 
@@ -1471,7 +1543,7 @@ Objects related helpers
 Persistence related helpers
 ...........................
 
-- ``Zenstruck\Foundry\Persistence\repository(string $class): RepositoryDecorator``: Returns a ``RepositoryDecorator`` for the given class
+- ``Zenstruck\Foundry\Persistence\repository(string $class): FactoryRepository``: Returns a ``FactoryRepository`` for the given class
 - ``Zenstruck\Foundry\Persistence\persistent_factory(string $class, array|callable $attributes = []): PersistentObjectFactory``: Creates an "anonymous" persistent factory, with default attributes
 - ``Zenstruck\Foundry\Persistence\persist(string $class, array|callable $attributes = []): object``: Directly creates an object (and persist it), based on the attributes provided
 - ``Zenstruck\Foundry\Persistence\save(object $object): object``: Saves to the database the given object
@@ -2331,10 +2403,10 @@ the "real" object, which won't be wrapped by ``Proxy`` class.
 
     Be aware that your objects won't refresh automatically if they are not wrapped with a proxy.
 
-Repository Decorator
-~~~~~~~~~~~~~~~~~~~~
+Factory Repository
+~~~~~~~~~~~~~~~~~~
 
-This library provides a *Repository Decorator* that wraps your object repositories to provide useful assertions and methods:
+Foundry provides a *factory repository* that reads the persisted objects of a class, with useful assertions and methods:
 
 ::
 
@@ -2342,16 +2414,15 @@ This library provides a *Repository Decorator* that wraps your object repositori
     use App\Factory\PostFactory;
     use function Zenstruck\Foundry\Persistence\repository;
 
-    // instance of RepositoryProxy that wraps PostRepository
+    // instance of FactoryRepository for the Post class
     $repository = PostFactory::repository();
 
     // alternative to above for getting a repository for which you haven't created factories for
     $repository = repository(Post::class);
 
-    // helpful methods - all returned object(s) are proxied
-    $repository->inner(); // the real "wrapped" repository
+    // helpful methods
     $repository->count(); // number of rows in the database table
-    count($repository); // equivalent to above (RepositoryDecorator implements \Countable)
+    count($repository); // equivalent to above (FactoryRepository implements \Countable)
     $repository->first(); // get the first object (assumes an auto-incremented "id" column)
     $repository->first('createdAt'); // assuming "createdAt" is a datetime column, this will return latest object
     $repository->last(); // get the last object (assumes an auto-incremented "id" column)
@@ -2364,16 +2435,34 @@ This library provides a *Repository Decorator* that wraps your object repositori
     $repository->randomRange(0, 5); // get 0-5 random objects
     $repository->randomRange(0, 5, ['author' => 'kevin']); // get 0-5 random objects filtered by the passed criteria
 
-    // instance of ObjectRepository - all returned object(s) are proxied
     $repository->find(1); // Post|null
     $repository->find(['title' => 'My Title']); // Post|null
     $repository->findOneBy(['title' => 'My Title']); // Post|null
     $repository->findAll(); // Post[]
-    iterator_to_array($repository); // equivalent to above (RepositoryDecorator implements \IteratorAggregate)
+    iterator_to_array($repository); // equivalent to above (FactoryRepository implements \IteratorAggregate)
     $repository->findBy(['title' => 'My Title']); // Post[]
 
-    // can call methods on the underlying repository (RepositoryDecorator is a "@mixin" of its wrapped repository)
+For a class persisted by Doctrine, the repository is a ``DoctrineFactoryRepository``, which also gives access to the
+Doctrine repository of the class:
+
+::
+
+    $repository->inner(); // the Doctrine repository, PostRepository here
+
+    // methods of the Doctrine repository can be called directly
     $repository->findOneByTitle('My Title'); // Post|null
+
+To have these methods typed, annotate the factory with the Doctrine repository class: ``make:factory`` generates this
+annotation when the entity declares a custom repository.
+
+::
+
+    /**
+     * @extends PersistentObjectFactory<Post>
+     *
+     * @method static DoctrineFactoryRepository<Post, PostRepository> repository()
+     */
+    final class PostFactory extends PersistentObjectFactory
 
 Assertions
 ~~~~~~~~~~

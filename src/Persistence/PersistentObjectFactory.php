@@ -211,15 +211,17 @@ abstract class PersistentObjectFactory extends ObjectFactory
     }
 
     /**
-     * @return RepositoryDecorator<T,ObjectRepository<T>>
+     * Typed as Doctrine's, like most backends: a PersistenceAdapter's class gets a plain FactoryRepository.
+     *
+     * @return DoctrineFactoryRepository<T, ObjectRepository<T>>
      */
-    public static function repository(): ObjectRepository
+    public static function repository(): FactoryRepository
     {
         if (!Configuration::instance()->isInMemoryEnabled()) {
             Configuration::instance()->assertPersistenceEnabled();
         }
 
-        return new RepositoryDecorator(static::class(), Configuration::instance()->isInMemoryEnabled()); // @phpstan-ignore return.type
+        return FactoryRepository::for(static::class()); // @phpstan-ignore return.type
     }
 
     final public static function assert(): RepositoryAssertions

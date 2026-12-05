@@ -11,10 +11,6 @@
 
 namespace Zenstruck\Foundry\Persistence;
 
-use Doctrine\Persistence\ManagerRegistry;
-use Doctrine\Persistence\Mapping\ClassMetadata;
-use Doctrine\Persistence\Mapping\MappingException;
-use Doctrine\Persistence\ObjectManager;
 use Zenstruck\Foundry\Persistence\Relationship\RelationshipMetadata;
 
 /**
@@ -24,32 +20,64 @@ use Zenstruck\Foundry\Persistence\Relationship\RelationshipMetadata;
  */
 abstract class PersistenceStrategy
 {
-    public function __construct(protected readonly ManagerRegistry $registry)
-    {
-    }
+    /**
+     * @param class-string $class
+     */
+    abstract public function supports(string $class): bool;
+
+    /**
+     * @template T of object
+     *
+     * @param class-string<T> $class
+     *
+     * @return T|null
+     */
+    abstract public function find(string $class, mixed $id): ?object;
+
+    /**
+     * @template T of object
+     *
+     * @param class-string<T>                                  $class
+     * @param array<string, mixed>                             $criteria
+     * @param array<string, 'asc'|'desc'|'ASC'|'DESC'>|null $orderBy
+     *
+     * @return list<T>
+     */
+    abstract public function findBy(string $class, array $criteria, ?array $orderBy = null, ?int $limit = null, ?int $offset = null): array;
+
+    /**
+     * @param class-string         $class
+     * @param array<string, mixed> $criteria
+     *
+     * @return int<0, max>
+     */
+    abstract public function count(string $class, array $criteria = []): int;
+
+    abstract public function persist(object $object): void;
 
     /**
      * @param class-string $class
      */
-    public function supports(string $class): bool
-    {
-        return (bool) $this->registry->getManagerForClass($class);
-    }
+    abstract public function flush(string $class): void;
 
-    /**
-     * @param class-string $class
-     */
-    public function objectManagerFor(string $class): ObjectManager
-    {
-        return $this->registry->getManagerForClass($class) ?? throw new \LogicException(\sprintf('No manager found for "%s".', $class));
-    }
+    abstract public function flushAll(): void;
 
-    /**
-     * @return ObjectManager[]
-     */
-    public function objectManagers(): array
+    abstract public function remove(object $object): void;
+
+    abstract public function refresh(object $object): void;
+
+    abstract public function detach(object $object): void;
+
+    public function isPersisted(object $object): bool
     {
-        return $this->registry->getManagers();
+        // prevents doctrine to use its cache and think the object is persisted
+        if ($this->isScheduledForInsert($object)) {
+            return false;
+        }
+
+        $id = $this->getIdentifierValues($object);
+
+        return $id && null !== $this->find($object::class, $id);
     }
 
     /**
@@ -62,18 +90,6 @@ abstract class PersistenceStrategy
     }
 
     /**
-     * @template T of object
-     * @param  class-string<T>  $class
-     * @return ClassMetadata<T>
-     *
-     * @throws MappingException If $class is not managed by Doctrine
-     */
-    public function classMetadata(string $class): ClassMetadata
-    {
-        return $this->objectManagerFor($class)->getClassMetadata($class);
-    }
-
-    /**
      * Guard the given class' object manager against computing changesets from
      * uninitialized lazy ghosts, if it cannot handle them natively.
      *
@@ -81,6 +97,15 @@ abstract class PersistenceStrategy
      */
     public function registerPreFlushGhostInitializer(string $class): void
     {
+    }
+
+    /**
+     * Whether objects of this strategy can be reset as uninitialized lazy ghosts and refreshed on
+     * access. Defaults to true: every Doctrine strategy supports it.
+     */
+    public function supportsAutoRefresh(): bool
+    {
+        return true;
     }
 
     abstract public function hasChanges(object $object): bool;

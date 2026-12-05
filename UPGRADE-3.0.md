@@ -101,3 +101,29 @@ The same goes for a `#[WithStory]` declared on a test method with a data provide
 
 What a story's `build()` method does outside of the database (static properties, files, calls to external services...)
 now only happens once per test class.
+
+## `RepositoryDecorator` is replaced by `FactoryRepository`
+
+`repository()`, the factory method as well as the `Zenstruck\Foundry\Persistence\repository()` function,
+now returns a `Zenstruck\Foundry\Persistence\FactoryRepository`, which does not implement Doctrine's `ObjectRepository` anymore.
+For a class persisted by Doctrine, it is a `DoctrineFactoryRepository`,
+which keeps `inner()` and forwards the other method calls to the Doctrine repository.
+
+A factory that redeclares `repository()` to return an `ObjectRepository` or a `RepositoryDecorator` no longer compiles.
+Remove the method, and type the methods of the custom repository with an annotation, which `make:factory` now generates:
+
+```php
+/**
+ * @extends PersistentObjectFactory<Post>
+ *
+ * @method static DoctrineFactoryRepository<Post, PostRepository> repository()
+ */
+final class PostFactory extends PersistentObjectFactory
+```
+
+## A class without persistence throws
+
+In a kernel without any Doctrine bundle,
+a `PersistentObjectFactory` whose class no `PersistenceAdapter` supports now throws a `NoPersistenceStrategy` exception,
+instead of silently persisting nothing.
+See [Persisting without Doctrine](https://symfony.com/bundles/ZenstruckFoundryBundle/current/index.html#persisting-without-doctrine).

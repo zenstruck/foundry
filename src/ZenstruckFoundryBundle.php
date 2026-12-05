@@ -35,6 +35,7 @@ use Zenstruck\Foundry\ORM\ResetDatabase\MigrateDatabaseResetter;
 use Zenstruck\Foundry\ORM\ResetDatabase\OrmResetter;
 use Zenstruck\Foundry\ORM\ResetDatabase\ResetDatabaseMode;
 use Zenstruck\Foundry\ORM\ResetDatabase\SchemaDatabaseResetter;
+use Zenstruck\Foundry\Persistence\PersistenceAdapter;
 use Zenstruck\Foundry\Test\Behat\DependencyInjection\BehatServicesCompilerPass;
 
 /**
@@ -243,6 +244,7 @@ final class ZenstruckFoundryBundle extends AbstractBundle implements CompilerPas
         $container->registerForAutoconfiguration(Factory::class)->addTag('foundry.factory');
 
         $container->registerForAutoconfiguration(Story::class)->addTag('foundry.story');
+        $container->registerForAutoconfiguration(PersistenceAdapter::class)->addTag('foundry.persistence_adapter');
 
         $configurator->import('../config/services.php');
 
@@ -296,6 +298,11 @@ final class ZenstruckFoundryBundle extends AbstractBundle implements CompilerPas
 
     public function process(ContainerBuilder $container): void
     {
+        // keeps the strategies "ORM only" when nothing else persists: DAMA's rollback then covers everything
+        if (!$container->findTaggedServiceIds('foundry.persistence_adapter')) {
+            $container->removeDefinition('.zenstruck_foundry.persistence.custom_strategy');
+        }
+
         // faker providers
         foreach ($container->findTaggedServiceIds('foundry.faker_provider') as $id => $tags) {
             $container
@@ -434,11 +441,8 @@ final class ZenstruckFoundryBundle extends AbstractBundle implements CompilerPas
         /** @var array<string, string> $bundles */
         $bundles = $container->getParameter('kernel.bundles');
 
-        if (isset($bundles['DoctrineBundle']) || isset($bundles['DoctrineMongoDBBundle'])) {
-            $configurator->import('../config/persistence.php');
-        } else {
-            return;
-        }
+        // a PersistenceAdapter persists without Doctrine
+        $configurator->import('../config/persistence.php');
 
         if (isset($bundles['DoctrineBundle'])) {
             $this->configureOrm($configurator, $container, $config['orm']);

@@ -266,7 +266,7 @@ abstract class AutoRefreshTestCase extends WebTestCase
         $objectTracker = Configuration::instance()->persistedObjectsTracker;
         self::assertNotNull($objectTracker);
 
-        // ie: what RepositoryDecorator does with the objects it returns
+        // ie: what FactoryRepository does with the objects it returns
         $objectTracker->add($object);
 
         self::assertSame('foo', $object->getProp1());

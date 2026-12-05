@@ -13,7 +13,10 @@ namespace Zenstruck\Foundry\Tests\Integration\ORM;
 
 use PHPUnit\Framework\Attributes\RequiresEnvironmentVariable;
 use PHPUnit\Framework\Attributes\Test;
+use Zenstruck\Foundry\Persistence\DoctrineFactoryRepository;
 use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
+use Zenstruck\Foundry\Tests\Fixture\Entity\GenericEntity;
+use Zenstruck\Foundry\Tests\Fixture\Entity\Repository\GenericEntityRepository;
 use Zenstruck\Foundry\Tests\Fixture\Factories\Entity\GenericEntityFactory;
 use Zenstruck\Foundry\Tests\Integration\Persistence\GenericRepositoryDecoratorTestCase;
 
@@ -34,6 +37,19 @@ class GenericEntityRepositoryDecoratorTest extends GenericRepositoryDecoratorTes
 
         $by = $repository->findBy(['prop1' => ['foo', 'bar']]);
         $this->assertSame([$object1, $object2], $by);
+    }
+
+    #[Test]
+    public function forwards_calls_to_the_doctrine_repository(): void
+    {
+        $object = $this->factory()->create(['prop1' => 'foo']);
+
+        /** @var DoctrineFactoryRepository<GenericEntity, GenericEntityRepository> $repository the annotation a factory would carry */
+        $repository = repository($this->modelClass());
+
+        $this->assertInstanceOf(DoctrineFactoryRepository::class, $repository);
+        $this->assertInstanceOf(GenericEntityRepository::class, $repository->inner());
+        $this->assertSame([$object], $repository->createQueryBuilder('e')->getQuery()->getResult());
     }
 
     protected function factory(): PersistentObjectFactory

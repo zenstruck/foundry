@@ -17,8 +17,8 @@ use Symfony\Component\PropertyInfo\Extractor\ReflectionExtractor;
 use Symfony\Component\PropertyInfo\PropertyWriteInfo;
 use Zenstruck\Foundry\Object\PropertyLocator;
 use Zenstruck\Foundry\ObjectFactory;
+use Zenstruck\Foundry\Persistence\DoctrineFactoryRepository;
 use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
-use Zenstruck\Foundry\Persistence\RepositoryDecorator;
 
 /**
  * @internal
@@ -48,7 +48,7 @@ final class MakeFactoryData
 
         if ($repository) {
             $this->addUse($repository);
-            $this->addUse(RepositoryDecorator::class);
+            $this->addUse(DoctrineFactoryRepository::class);
         }
     }
 
