@@ -22,7 +22,7 @@ jobs:
         uses: actions/checkout@v3
 
       - name: DOCtor-RST
-        uses: docker://oskarstark/doctor-rst
+        uses: docker://ghcr.io/oskarstark/doctor-rst:1.90.0
         with:
           args: --short --error-format=github
         env:
