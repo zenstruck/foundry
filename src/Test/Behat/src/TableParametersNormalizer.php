@@ -12,6 +12,9 @@
 namespace Zenstruck\Foundry\Test\Behat;
 
 use Behat\Gherkin\Node\TableNode;
+use Doctrine\DBAL\Types\Type;
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\Persistence\ManagerRegistry;
 use Zenstruck\Foundry\Test\Behat\Exception\CompositeIdentifierNotSupported;
 use Zenstruck\Foundry\Test\Behat\Exception\InvalidObjectParameter;
 use Zenstruck\Foundry\Test\Behat\Exception\ObjectNotFound;
@@ -20,7 +23,8 @@ use Zenstruck\Foundry\Test\Behat\Exception\ObjectNotFound;
  * Normalizes the property tables of the built-in steps into factory attributes:
  * resolves null/true/false literals, explicit object references
  * (<foundry:object(...)>, <foundry:lastObject(...)>) and, based on the type of the
- * target class' property, registered objects, dates and enums.
+ * target class' property, registered objects, dates, enums and objects handled by a
+ * Doctrine ORM type (e.g. value objects mapped with a custom DBAL type, uids).
  *
  * @internal
  * @author Nicolas PHILIPPE <nikophil@gmail.com>
@@ -30,6 +34,7 @@ final class TableParametersNormalizer
     public function __construct(
         private readonly FactoryShortNameResolver $factoryResolver,
         private readonly ObjectRegistry $objectRegistry,
+        private readonly ?ManagerRegistry $doctrine = null,
     ) {
     }
 
@@ -131,7 +136,41 @@ final class TableParametersNormalizer
             return $expectedTypeClass::tryFrom($value) ?? throw InvalidObjectParameter::invalidEnumValue($propertyName, (string) $value);
         }
 
+        if (null !== $object = $this->convertWithDoctrineType($targetClass, $propertyName, $value, $expectedTypeClass)) {
+            return $object;
+        }
+
         throw new \LogicException("Cannot normalize parameter \"{$propertyName}\" with value \"{$value}\".");
+    }
+
+    /**
+     * Converts the value with the Doctrine ORM type the property is mapped with: the table
+     * value is then expected in its database representation (e.g. "USD" for a Currency type).
+     *
+     * @param class-string $class
+     * @param class-string $expectedTypeClass
+     */
+    private function convertWithDoctrineType(string $class, string $propertyName, string $value, string $expectedTypeClass): ?object
+    {
+        $entityManager = $this->doctrine?->getManagerForClass($class);
+
+        if (!$entityManager instanceof EntityManagerInterface) {
+            return null;
+        }
+
+        $metadata = $entityManager->getClassMetadata($class);
+
+        if (!$metadata->hasField($propertyName) || null === $typeName = $metadata->getTypeOfField($propertyName)) {
+            return null;
+        }
+
+        try {
+            $object = Type::getType($typeName)->convertToPHPValue($value, $entityManager->getConnection()->getDatabasePlatform());
+        } catch (\Throwable $e) {
+            throw InvalidObjectParameter::invalidDoctrineTypeValue($propertyName, $value, $typeName, $e);
+        }
+
+        return $object instanceof $expectedTypeClass ? $object : null;
     }
 
     /**

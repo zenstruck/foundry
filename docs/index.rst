@@ -3128,12 +3128,26 @@ When using properties in Gherkin tables, Foundry automatically converts string v
 - **Dates**: If the property type implements ``DateTimeInterface``, the value is parsed using PHP's native date parsing
   (e.g. ``2026-01-15``, ``yesterday``, ``+1 week``)
 - **Enums**: If the property type is a ``BackedEnum``, the value is resolved from its string or integer backing value
+- **Doctrine types**: For any other class, if the property is mapped by Doctrine ORM, the value is converted with
+  the ``convertToPHPValue()`` method of its Doctrine type. This covers value objects mapped with a
+  `custom DBAL type <https://www.doctrine-project.org/projects/doctrine-orm/en/current/cookbook/custom-mapping-types.html>`_
+  as well as Symfony's ``uuid`` and ``ulid`` types. The value must be written in its database representation.
+
+.. code-block:: gherkin
+
+    # Account::$currency is a Currency value object, mapped with a custom "currency" DBAL type
+    Given there is an account named "main" with:
+      | currency |
+      | USD      |
+    Then account named "main" should have properties:
+      | currency |
+      | USD      |
 
 .. note::
 
     Two kinds of properties cannot be set through a table: ``-ToMany`` relations (collections) and properties
-    typed with a class that has no registered factory and is neither a date nor a backed enum. Use a custom
-    step or a :ref:`Story <stories>` for those.
+    typed with a class that has no registered factory, is neither a date nor a backed enum, and is not mapped
+    with a Doctrine ORM type (e.g. Doctrine embeddables). Use a custom step or a :ref:`Story <stories>` for those.
 
 Referencing objects in another object
 .....................................
