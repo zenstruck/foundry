@@ -654,7 +654,12 @@ abstract class PersistentObjectFactory extends ObjectFactory
     {
         $key = \array_reduce(
             $indexByPath,
-            static fn(mixed $value, string $property) => \is_object($value) ? get($value, $property) : null,
+            static fn(mixed $value, string $property) => match (true) {
+                !\is_object($value) => null,
+                // a typed id without default value is not initialized until its generator runs on persist
+                false === PropertyLocator::find($value, $property)?->isInitialized($value) => null,
+                default => get($value, $property),
+            },
             $object
         );
 
