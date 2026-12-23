@@ -564,6 +564,27 @@ It is also possible to call a "state method" on each element of a collection by 
         ->create()
     ;
 
+Index a Collection by a Field
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Use ``indexBy()`` to get the created objects indexed by the value of one of their fields instead of a list:
+
+::
+
+    $users = UserFactory::new()
+        ->sequence([['username' => 'foo'], ['username' => 'bar']])
+        ->indexBy('username')
+        ->create()
+    ;
+
+    $users['foo']; // the user named "foo"
+
+Values must be strings (or ``Stringable``) or integers, and must be unique within the collection.
+
+.. versionadded::  2.19
+
+    The ``indexBy()`` method was added in Foundry 2.19.
+
 Faker
 ~~~~~
 

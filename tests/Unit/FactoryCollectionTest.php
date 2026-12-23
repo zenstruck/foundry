@@ -18,10 +18,52 @@ use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Zenstruck\Foundry\ObjectFactory;
 use Zenstruck\Foundry\Test\Factories;
+use Zenstruck\Foundry\Tests\Fixture\Factories\ArrayFactory;
 
 final class FactoryCollectionTest extends TestCase
 {
     use Factories;
+
+    /**
+     * @test
+     */
+    #[Test]
+    public function can_index_created_objects_by_a_field(): void
+    {
+        $objects = SomeFactory::new()
+            ->sequence([['param' => 1], ['param' => 2]])
+            ->indexBy('param')
+            ->applyStateMethod('stateMethodNoParameter')
+            ->distribute('param', [10, 20])
+            ->create();
+
+        self::assertSame([10, 20], \array_keys($objects));
+        self::assertSame(20, $objects[20]->param);
+    }
+
+    /**
+     * @test
+     */
+    #[Test]
+    public function throws_when_index_value_is_duplicated(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('is used more than once');
+
+        SomeFactory::new()->sequence([['param' => 1], ['param' => 1]])->indexBy('param')->create();
+    }
+
+    /**
+     * @test
+     */
+    #[Test]
+    public function throws_when_index_value_is_not_a_valid_key(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('value must be a string or an integer, "null" given');
+
+        ArrayFactory::new()->sequence([['default1' => null]])->indexBy('default1')->create();
+    }
 
     /**
      * @test
