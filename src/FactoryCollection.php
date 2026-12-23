@@ -11,8 +11,10 @@
 
 namespace Zenstruck\Foundry;
 
+use Zenstruck\Foundry\Object\Hydrator;
 use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
 use Zenstruck\Foundry\Persistence\PersistMode;
+use Zenstruck\Foundry\Persistence\ProxyGenerator;
 
 /**
  * @author Kevin Bond <kevinbond@gmail.com>
@@ -28,6 +30,7 @@ final class FactoryCollection implements \IteratorAggregate
 {
     private PersistMode $persistMode;
     private bool $isRootFactory = true;
+    private ?string $indexBy = null;
 
     /**
      * @param TFactory $factory
@@ -139,6 +142,19 @@ final class FactoryCollection implements \IteratorAggregate
     }
 
     /**
+     * Makes create() return the objects indexed by the value of one of their fields.
+     *
+     * @return self<T, TFactory>
+     */
+    public function indexBy(string $field): self
+    {
+        $clone = clone $this;
+        $clone->indexBy = $field;
+
+        return $clone;
+    }
+
+    /**
      * Creates the objects once, and returns the same ones every time the value is used.
      */
     public function memoize(): LazyValue
@@ -165,7 +181,9 @@ final class FactoryCollection implements \IteratorAggregate
             }
         }
 
-        return \array_map(static fn(Factory $f) => $f->create($attributes), $factories);
+        $objects = \array_map(static fn(Factory $f) => $f->create($attributes), $factories);
+
+        return null === $this->indexBy ? $objects : self::index($objects, $this->indexBy); // @phpstan-ignore return.type (not a list when indexBy() is used)
     }
 
     /**
@@ -215,8 +233,7 @@ final class FactoryCollection implements \IteratorAggregate
             throw new \InvalidArgumentException('Number of values must match number of factories.');
         }
 
-        return new self(
-            $this->factory,
+        return $this->withItems(
             static fn() => \array_map(
                 static fn(Factory $f, $value) => $f->with([$field => $value]),
                 $factories,
@@ -240,7 +257,7 @@ final class FactoryCollection implements \IteratorAggregate
             return $this;
         }
 
-        return new self($this->factory, static fn() => \array_map($callback, $factories));
+        return $this->withItems(static fn() => \array_map($callback, $factories));
     }
 
     /**
@@ -278,8 +295,7 @@ final class FactoryCollection implements \IteratorAggregate
         $stateMethodNumberOfParameters = $refectionMethod->getNumberOfParameters();
         $stateMethodParameterNames = \array_map(static fn(\ReflectionParameter $p) => $p->getName(), $refectionMethod->getParameters());
 
-        return new self(
-            $this->factory,
+        return $this->withItems(
             static fn() => \array_map(
                 static function(Factory $f, int $index) use ($stateMethodName, $attributes, $stateMethodNumberOfRequiredParameters, $stateMethodNumberOfParameters, $stateMethodParameterNames) {
                     $parameters = $attributes($index + 1);
@@ -304,6 +320,54 @@ final class FactoryCollection implements \IteratorAggregate
                 \array_keys($factories),
             )
         );
+    }
+
+    /**
+     * @phpstan-param \Closure():iterable<TFactory> $items
+     *
+     * @return self<T, TFactory>
+     */
+    private function withItems(\Closure $items): self
+    {
+        $collection = new self($this->factory, $items);
+        $collection->indexBy = $this->indexBy;
+
+        return $collection;
+    }
+
+    /**
+     * @param array<mixed> $objects
+     *
+     * @return array<mixed>
+     */
+    private static function index(array $objects, string $field): array
+    {
+        $indexed = [];
+
+        foreach ($objects as $object) {
+            if (\is_array($object)) {
+                $key = \array_key_exists($field, $object) ? $object[$field] : throw new \InvalidArgumentException("Cannot index by \"{$field}\": no such key.");
+            } else {
+                \assert(\is_object($object));
+                $key = Hydrator::get(ProxyGenerator::unwrap($object, false), $field);
+            }
+
+            if ($key instanceof \Stringable) {
+                $key = (string) $key;
+            }
+
+            if (!\is_int($key) && !\is_string($key)) {
+                throw new \InvalidArgumentException(\sprintf('Cannot index by "%s": value must be a string or an integer, "%s" given.', $field, \get_debug_type($key)));
+            }
+
+            if (\array_key_exists($key, $indexed)) {
+                throw new \InvalidArgumentException("Cannot index by \"{$field}\": value \"{$key}\" is used more than once.");
+            }
+
+            $indexed[$key] = $object;
+        }
+
+        return $indexed;
     }
 
     public function getIterator(): \Traversable
