@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## [v2.18.0](https://github.com/zenstruck/foundry/releases/tag/v2.18.0)
+
+December 23rd, 2026 - [v2.17.1...v2.18.0](https://github.com/zenstruck/foundry/compare/v2.17.1...v2.18.0)
+
+* 93d6d78 fix: skip uninitialized typed id when indexing collections (#1230) by @MlleDelphine
+* 938b227 feat(maker): guess default values from field names (#1220) by @seb-jean
+* 3293784 Use DOCtor-RST 1.90.0 from GitHub Container Registry (#1229) by @OskarStark
+* 7d6373e minor: leave docs and tool configs out of dist archives (#1228) by @jack-worman
+* d0ad5d0 tests: add test permutation with multiple migration configuration files (#892) by @nikophil
+* 9ec1660 feat(maker): generate unique default values for unique fields (#1221) by @seb-jean
+* d86573d doc: notes/tips for `foundry:load-fixtures` (#937) by @kbond
+
 ## [v2.17.1](https://github.com/zenstruck/foundry/releases/tag/v2.17.1)
 
 December 1st, 2026 - [v2.17.0...v2.17.1](https://github.com/zenstruck/foundry/compare/v2.17.0...v2.17.1)
