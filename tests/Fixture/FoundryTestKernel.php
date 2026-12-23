@@ -26,6 +26,7 @@ use Symfony\Component\HttpKernel\Kernel;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
 use Zenstruck\Foundry\Persistence\PersistenceManager;
 use Zenstruck\Foundry\Tests\Fixture\DoctrineCascadeRelationship\ChangeCascadePersistOnLoadClassMetadataListener;
+use Zenstruck\Foundry\Tests\Fixture\ValueObject\CurrencyType;
 use Zenstruck\Foundry\ZenstruckFoundryBundle;
 
 /**
@@ -117,7 +118,11 @@ abstract class FoundryTestKernel extends Kernel
 
         if (self::hasORM()) {
             $doctrineConfig = [
-                'dbal' => ['url' => '%env(resolve:DATABASE_URL)%', 'use_savepoints' => true],
+                'dbal' => [
+                    'url' => '%env(resolve:DATABASE_URL)%',
+                    'use_savepoints' => true,
+                    'types' => [CurrencyType::NAME => CurrencyType::class],
+                ],
                 'orm' => [
                     'auto_generate_proxy_classes' => true,
                     'auto_mapping' => true,

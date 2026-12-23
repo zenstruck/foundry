@@ -36,4 +36,9 @@ final class InvalidObjectParameter extends \RuntimeException
     {
         return new self("Invalid enum value given \"{$invalidEnumValue}\", at column \"{$column}\"");
     }
+
+    public static function invalidDoctrineTypeValue(string $column, string $invalidValue, string $doctrineType, \Throwable $previous): self
+    {
+        return new self("Invalid value given \"{$invalidValue}\" for Doctrine type \"{$doctrineType}\", at column \"{$column}\": {$previous->getMessage()}", previous: $previous);
+    }
 }
