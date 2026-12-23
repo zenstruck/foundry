@@ -25,6 +25,7 @@ use Zenstruck\Foundry\Tests\Fixture\DoctrineCascadeRelationship\ChangesEntityRel
 use Zenstruck\Foundry\Tests\Fixture\DoctrineCascadeRelationship\UsingRelationships;
 use Zenstruck\Foundry\Tests\Fixture\Entity\EdgeCases\EntityWithLifecycleCallback;
 use Zenstruck\Foundry\Tests\Fixture\Entity\EdgeCases\IndexedByJoinColumn;
+use Zenstruck\Foundry\Tests\Fixture\Entity\EdgeCases\IndexedByUninitializedId;
 use Zenstruck\Foundry\Tests\Fixture\Entity\EdgeCases\IndexedOneToMany;
 use Zenstruck\Foundry\Tests\Fixture\Entity\EdgeCases\InheritedPrivatePropertyOneToOne;
 use Zenstruck\Foundry\Tests\Fixture\Entity\EdgeCases\InversedOneToOneWithManyToOne;
@@ -177,6 +178,35 @@ final class EdgeCasesRelationshipTest extends KernelTestCase
         $child = $childFactory->create(['language' => 'en', 'parent' => $parent]);
 
         self::assertSame(['en' => $child], $parent->getItems()->toArray());
+    }
+
+    /** @test */
+    #[Test]
+    #[UsingRelationships(IndexedByUninitializedId\ParentEntity::class, ['items'])]
+    #[RequiresPhpunit('>=11.4.0')]
+    public function one_to_many_indexed_by_id_not_yet_initialized(): void
+    {
+        $parentFactory = persistent_factory(IndexedByUninitializedId\ParentEntity::class);
+        $childFactory = persistent_factory(IndexedByUninitializedId\Child::class);
+
+        $parent = $parentFactory->create([
+            'items' => $childFactory->with(['parent' => $parentFactory])->many(2),
+        ]);
+
+        $childFactory::assert()->count(2);
+        self::assertCount(2, $parent->getItems());
+    }
+
+    /** @test */
+    #[Test]
+    #[UsingRelationships(IndexedByUninitializedId\Child::class, ['parent'])]
+    #[RequiresPhpunit('>=11.4.0')]
+    public function one_to_many_indexed_by_id_not_yet_initialized_hydrated_from_many_to_one_side(): void
+    {
+        $parent = persistent_factory(IndexedByUninitializedId\ParentEntity::class)->create();
+        $child = persistent_factory(IndexedByUninitializedId\Child::class)->create(['parent' => $parent]);
+
+        self::assertContains($child, $parent->getItems());
     }
 
     /** @test */
